@@ -184,7 +184,8 @@ function cardNextPaymentInfo(account, transactions, transfers, today) {
   let payDate = new Date(cycleEnd.getFullYear(), cycleEnd.getMonth(), account.payment_day || cycleEnd.getDate());
   if (payDate < cycleEnd) payDate.setMonth(payDate.getMonth() + 1);
 
-  return { amount: breakdown.total, corriente: breakdown.corriente, diferido: breakdown.diferido, date: payDate, cycleStart, cycleEnd };
+  return { amount: breakdown.total, corriente: breakdown.corriente, diferido: breakdown.diferido, date: payDate, cycleStart, cycleEnd,
+    appliedPayments: round2(Math.max(0, totalPaid)) };
 }
 
 // Lista individual de compras "corriente" dentro de un ciclo de
@@ -200,6 +201,69 @@ function cardCorrienteDetail(accountId, transactions, categories, cycleStart, cy
     })
     .map((tx) => ({ tx, categoryLabel: categoryName(tx.category_id, categories) }))
     .sort((a, b) => (a.tx.transaction_date || "").localeCompare(b.tx.transaction_date || ""));
+}
+
+// Detalle del proximo pago de una tarjeta (boton "Ver detalle" del
+// Inicio): consumos corrientes del corte + cuota de cada diferido que
+// cae en ese corte, con cuotas por pagar y total que falta.
+function cardPaymentDetail(account, transactions, transfers, categories, today) {
+  const info = cardNextPaymentInfo(account, transactions, transfers, today);
+  if (!info) return null;
+  const { cycleStart, cycleEnd } = info;
+  const corrientes = cardCorrienteDetail(account.id, transactions, categories, cycleStart, cycleEnd);
+  const diferidos = [], enGracia = [];
+  transactions.forEach((tx) => {
+    if (tx.transaction_type !== "EXPENSE" || tx.account_id !== account.id) return;
+    if ((tx.payment_type || "CORRIENTE") !== "DIFERIDO") return;
+    const d = new Date(tx.transaction_date + "T00:00:00");
+    if (d > cycleEnd) return;
+    const n = Math.max(1, parseInt(tx.installments, 10) || 1);
+    const per = round2(tx.amount / n);
+    const grace = graceOf(tx);
+    const base = { tx, n, per, grace, categoryLabel: categoryName(tx.category_id, categories) };
+    let k = -1;
+    for (let i = 0; i < n; i++) {
+      const instDate = new Date(d);
+      instDate.setMonth(instDate.getMonth() + grace + i);
+      if (instDate >= cycleStart && instDate <= cycleEnd) { k = i; break; }
+    }
+    if (k >= 0) {
+      diferidos.push({ ...base,
+        cuotaNum: k + 1,
+        cuotasPorPagar: n - k,                       // incluye la de este corte
+        totalFaltante: round2(Math.max(0, tx.amount - per * k)),       // incluye la de este corte
+        faltanteDespues: round2(Math.max(0, tx.amount - per * (k + 1))),
+      });
+    } else {
+      const firstInst = new Date(d);
+      firstInst.setMonth(firstInst.getMonth() + grace);
+      if (firstInst > cycleEnd) enGracia.push({ ...base, startDate: fmtDate(firstInst), totalFaltante: round2(tx.amount) });
+    }
+  });
+  const byDate = (a, b) => (a.tx.transaction_date || "").localeCompare(b.tx.transaction_date || "");
+  diferidos.sort(byDate); enGracia.sort(byDate);
+  return {
+    info, corrientes, diferidos, enGracia,
+    diferidoTotalFaltante: round2(diferidos.reduce((t, x) => t + x.totalFaltante, 0) + enGracia.reduce((t, x) => t + x.totalFaltante, 0)),
+    pendingToPay: round2(Math.max(0, info.amount - info.appliedPayments)),
+  };
+}
+
+// Detalle de la proxima cuota de un prestamo + lo que falta en total.
+function debtPaymentDetail(debt, debtInstallments) {
+  const mine = debtInstallments.filter((i) => i.debt_id === debt.id).sort((a, b) => a.installment_number - b.installment_number);
+  const pending = mine.filter((i) => i.status !== "paid");
+  if (!pending.length) return null;
+  const next = pending[0];
+  const owed = (i) => round2(i.total_amount - (i.paid_amount || 0));
+  return {
+    next, nextOwed: owed(next),
+    totalCount: mine.length, paidCount: mine.length - pending.length,
+    cuotasPorPagar: pending.length,                  // incluye la proxima
+    totalFaltante: round2(pending.reduce((t, i) => t + owed(i), 0)),
+    interesFaltante: round2(pending.reduce((t, i) => t + (i.total_amount > 0 ? owed(i) * i.interest_amount / i.total_amount : 0), 0)),
+    lastDueDate: pending[pending.length - 1].due_date,
+  };
 }
 
 // -- Deudas: cronograma de amortizacion (sistema frances si hay interes,
@@ -331,7 +395,7 @@ function computeUpcoming(accounts, transactions, transfers, debts, debtInstallme
       const info = cardNextPaymentInfo(a, transactions, transfers, today);
       if (info) {
         const d = daysUntil(info.date, today);
-        if (d <= 30) out.push({ name: a.account_name, detail: `Pago de tarjeta: ${money(info.amount)}`, date: fmtDate(info.date), daysLabel: daysLabel(d), kind: "card" });
+        if (d <= 30) out.push({ name: a.account_name, detail: `Pago de tarjeta: ${money(info.amount)}`, date: fmtDate(info.date), daysLabel: daysLabel(d), kind: "card", refId: a.id });
       }
     }
   });
@@ -341,7 +405,7 @@ function computeUpcoming(accounts, transactions, transfers, debts, debtInstallme
       .sort((a, b) => a.installment_number - b.installment_number)[0];
     if (pending) {
       const days = daysUntil(pending.due_date, today);
-      if (days <= 30) out.push({ name: d.debt_name, detail: `Cuota ${pending.installment_number}: ${money(pending.total_amount - pending.paid_amount)}`, date: pending.due_date, daysLabel: daysLabel(days), kind: "debt" });
+      if (days <= 30) out.push({ name: d.debt_name, detail: `Cuota ${pending.installment_number}: ${money(pending.total_amount - pending.paid_amount)}`, date: pending.due_date, daysLabel: daysLabel(days), kind: "debt", refId: d.id });
     }
   });
 

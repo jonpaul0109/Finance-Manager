@@ -245,3 +245,13 @@ antes de reinstalar y armamos algo para exportarlos primero.
   tiene la nueva columna "Meses de Gracia".
 - Las compras diferidas ya guardadas quedan con gracia 0 (sin cambios).
 - Caché del service worker en v6: abrir la app con internet una vez.
+
+## Detalle de próximos vencimientos (v7)
+- En Inicio → "Próximos vencimientos", cada tarjeta y préstamo tiene un botón **Ver detalle**.
+- **Tarjeta:** corte y fecha de pago, consumos corrientes, cuotas de diferidos y total del corte
+  (y abonos ya hechos, si los hay). Por cada diferido: cuota de este mes (n de N), cuotas por
+  pagar (incluida esta), total que falta y lo que quedará después del pago. También lista los
+  diferidos en gracia y los consumos corrientes del corte.
+- **Préstamo:** cuota del mes con capital e interés, cuotas pagadas y por pagar, total que falta
+  (con los intereses), saldo de capital y fecha de la última cuota.
+- Caché del service worker en v7: abrir la app con internet una vez.

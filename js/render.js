@@ -119,12 +119,20 @@ function renderDashboard(container, state) {
   } else {
     const box = el("div", { class: "sample-list" });
     upcoming.forEach((u) => {
+      let detailBtn = null;
+      if (u.kind === "card" || u.kind === "debt") {
+        detailBtn = el("div", { class: "card-actions" }, [
+          el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Ver detalle",
+            onclick: () => openUpcomingDetail(u, state) }),
+        ]);
+      }
       box.appendChild(el("div", { class: "sample-card" }, [
         el("div", { class: "sample-info" }, [
           el("strong", { text: u.name }),
           el("span", { class: "muted", text: u.detail }),
           el("span", { class: "muted", text: `${u.date} · ${u.daysLabel}` }),
         ]),
+        detailBtn,
       ]));
     });
     container.appendChild(box);
@@ -149,6 +157,96 @@ function renderDashboard(container, state) {
     });
     container.appendChild(chartBox);
   }
+}
+
+// -- Detalle de un vencimiento (tarjeta o prestamo) ---------------------
+function detailRow(label, value, cls) {
+  return el("div", { class: "detail-row" }, [el("span", { text: label }), el("strong", { class: cls || "", text: value })]);
+}
+
+function openUpcomingDetail(u, state) {
+  const box = el("div", { class: "detail-view" });
+  if (u.kind === "card") {
+    const account = state.accounts.find((a) => a.id === u.refId);
+    const det = account && cardPaymentDetail(account, state.transactions, state.transfers, state.categories, new Date());
+    if (!det) { box.appendChild(el("p", { class: "muted", text: "No hay detalle disponible." })); openModal(u.name, box); return; }
+    const { info } = det;
+    box.appendChild(el("p", { class: "muted", text: `Corte del ${fmtDate(info.cycleStart)} al ${fmtDate(info.cycleEnd)} · paga hasta el ${fmtDate(info.date)}` }));
+    const sum = el("div", { class: "detail-block" }, [
+      detailRow("Consumos corrientes", money(info.corriente)),
+      detailRow("Cuotas de diferidos", money(info.diferido)),
+      detailRow("Total del corte", money(info.amount), "amount-negative"),
+    ]);
+    if (info.appliedPayments > 0.01) {
+      sum.appendChild(detailRow("Abonos ya hechos", "− " + money(info.appliedPayments), "amount-positive"));
+      sum.appendChild(detailRow("Falta pagar", money(det.pendingToPay), "amount-negative"));
+    }
+    box.appendChild(sum);
+
+    box.appendChild(el("h4", { text: `Diferidos con cuota este mes (${det.diferidos.length})` }));
+    if (!det.diferidos.length) box.appendChild(el("p", { class: "muted", text: "Ninguno." }));
+    det.diferidos.forEach((it) => {
+      box.appendChild(el("div", { class: "detail-block" }, [
+        el("div", { class: "detail-title" }, [
+          el("strong", { text: it.tx.description || it.categoryLabel }),
+          el("span", { class: "muted", text: `${it.categoryLabel} · compra ${it.tx.transaction_date} · ${money(it.tx.amount)} en ${it.n} cuotas` + (it.grace ? ` · gracia ${it.grace}m` : "") }),
+        ]),
+        detailRow(`Cuota de este mes (${it.cuotaNum} de ${it.n})`, money(it.per), "amount-negative"),
+        detailRow("Cuotas por pagar (incluida esta)", String(it.cuotasPorPagar)),
+        detailRow("Total que falta pagar", money(it.totalFaltante)),
+        detailRow("Quedará después de este pago", money(it.faltanteDespues)),
+      ]));
+    });
+
+    if (det.enGracia.length) {
+      box.appendChild(el("h4", { text: `Diferidos en gracia, sin cuota este mes (${det.enGracia.length})` }));
+      det.enGracia.forEach((it) => {
+        box.appendChild(el("div", { class: "detail-block" }, [
+          el("div", { class: "detail-title" }, [
+            el("strong", { text: it.tx.description || it.categoryLabel }),
+            el("span", { class: "muted", text: `${it.categoryLabel} · compra ${it.tx.transaction_date} · ${money(it.tx.amount)} en ${it.n} cuotas · gracia ${it.grace}m` }),
+          ]),
+          detailRow("Cuota 1 empieza", it.startDate),
+          detailRow("Cuota mensual", money(it.per)),
+          detailRow(`Cuotas por pagar`, String(it.n)),
+          detailRow("Total que falta pagar", money(it.totalFaltante)),
+        ]));
+      });
+    }
+    if (det.diferidos.length || det.enGracia.length) {
+      box.appendChild(detailRow("Total pendiente en diferidos (esta tarjeta)", money(det.diferidoTotalFaltante), "amount-negative"));
+    }
+
+    box.appendChild(el("h4", { text: `Consumos corrientes del corte (${det.corrientes.length})` }));
+    if (!det.corrientes.length) box.appendChild(el("p", { class: "muted", text: "Ninguno." }));
+    else {
+      const list = el("div", { class: "detail-block" });
+      det.corrientes.forEach((it) => list.appendChild(detailRow(`${it.tx.transaction_date} · ${it.tx.description || it.categoryLabel}`, money(it.tx.amount))));
+      box.appendChild(list);
+    }
+  } else {
+    const debt = state.debts.find((d) => d.id === u.refId);
+    const det = debt && debtPaymentDetail(debt, state.debtInstallments);
+    if (!det) { box.appendChild(el("p", { class: "muted", text: "No hay cuotas pendientes." })); openModal(u.name, box); return; }
+    const n = det.next;
+    box.appendChild(el("p", { class: "muted", text: `Vence el ${n.due_date}` + (debt.creditor ? ` · ${debt.creditor}` : "") }));
+    const blk = el("div", { class: "detail-block" }, [
+      detailRow(`Cuota de este mes (${n.installment_number} de ${det.totalCount})`, money(det.nextOwed), "amount-negative"),
+      detailRow("· Capital", money(n.principal_amount)),
+      detailRow("· Interés", money(n.interest_amount)),
+    ]);
+    if ((n.paid_amount || 0) > 0.01) blk.appendChild(detailRow("· Ya abonado a esta cuota", "− " + money(n.paid_amount), "amount-positive"));
+    box.appendChild(blk);
+    box.appendChild(el("div", { class: "detail-block" }, [
+      detailRow("Cuotas pagadas", `${det.paidCount} de ${det.totalCount}`),
+      detailRow("Cuotas por pagar (incluida esta)", String(det.cuotasPorPagar)),
+      detailRow("Total que falta pagar", money(det.totalFaltante), "amount-negative"),
+      detailRow("· de eso, intereses", money(det.interesFaltante)),
+      detailRow("Saldo de capital", money(debt.current_balance || 0)),
+      detailRow("Última cuota", det.lastDueDate),
+    ]));
+  }
+  openModal(u.name, box);
 }
 
 function barRow(label, value, maxVal) {
