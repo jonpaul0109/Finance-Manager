@@ -8,11 +8,11 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#2d9c6d">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <header class="topbar">
-  <span class="brand">💰 MisFinanzas</span>
+  <span class="brand">💰 MisFinanzas</span><span class="app-version">v8</span>
 </header>
 
 <nav id="tab-nav"></nav>
@@ -23,20 +23,25 @@
 
 <div id="action-bar"></div>
 
-<script src="js/idb.js"></script>
-<script src="js/defaults.js"></script>
-<script src="js/calc.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/charts.js"></script>
-<script src="js/forms.js"></script>
-<script src="js/render.js"></script>
-<script src="js/export.js"></script>
-<script src="js/app.js"></script>
+<script src="js/idb.js?v=8"></script>
+<script src="js/defaults.js?v=8"></script>
+<script src="js/calc.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/charts.js?v=8"></script>
+<script src="js/forms.js?v=8"></script>
+<script src="js/render.js?v=8"></script>
+<script src="js/export.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
 
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("service-worker.js").catch(() => {});
+      navigator.serviceWorker.register("service-worker.js").then((reg) => reg.update()).catch(() => {});
+      // Cuando entra una version nueva del service worker, recargar una vez
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (reloaded) return; reloaded = true; location.reload();
+      });
     });
   }
 </script>

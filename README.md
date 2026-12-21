@@ -255,3 +255,10 @@ antes de reinstalar y armamos algo para exportarlos primero.
 - **Préstamo:** cuota del mes con capital e interés, cuotas pagadas y por pagar, total que falta
   (con los intereses), saldo de capital y fecha de la última cuota.
 - Caché del service worker en v7: abrir la app con internet una vez.
+
+## Actualizaciones automáticas (v8)
+- El service worker ahora usa "red primero": con internet siempre carga la versión más nueva;
+  sin conexión usa la copia guardada.
+- Cuando se publica una versión nueva, la app se recarga sola una vez al abrirla.
+- El número de versión se ve junto a "MisFinanzas" en la barra superior.
+- Pasar de v6/v7 a v8 requiere abrir la app dos veces (la versión vieja todavía usaba la caché primero).

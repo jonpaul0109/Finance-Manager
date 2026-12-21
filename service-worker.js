@@ -1,4 +1,4 @@
-const CACHE_NAME = "misfinanzas-cache-v7";
+const CACHE_NAME = "misfinanzas-cache-v8";
 const ASSETS = [
   "./",
   "./index.html",
@@ -20,7 +20,7 @@ const ASSETS = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.all(ASSETS.map((url) => cache.add(url).catch((err) => {
+      Promise.all(ASSETS.map((url) => cache.add(new Request(url, { cache: "reload" })).catch((err) => {
         console.warn("No se pudo cachear (se reintentara despues):", url, err);
       })))
     ).then(() => self.skipWaiting())
@@ -35,20 +35,21 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Red primero: si hay internet siempre se usa la version mas nueva y se
+// guarda en cache; sin conexion se usa la copia guardada.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const sameOrigin = new URL(event.request.url).origin === self.location.origin;
+  if (!sameOrigin) return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(event.request, { cache: "no-cache" })
+      .then((response) => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request, { ignoreSearch: true }).then((c) => c || caches.match("./index.html")))
   );
 });
