@@ -1,4 +1,4 @@
-const CACHE_NAME = "misfinanzas-cache-v8";
+const CACHE_NAME = "misfinanzas-cache-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const ASSETS = [
   "./js/charts.js",
   "./js/forms.js",
   "./js/render.js",
+  "./js/assets.js",
   "./js/export.js",
   "./js/app.js",
   "./icons/icon-192.png",

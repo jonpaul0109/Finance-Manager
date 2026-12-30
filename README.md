@@ -262,3 +262,16 @@ antes de reinstalar y armamos algo para exportarlos primero.
 - Cuando se publica una versión nueva, la app se recarga sola una vez al abrirla.
 - El número de versión se ve junto a "MisFinanzas" en la barra superior.
 - Pasar de v6/v7 a v8 requiere abrir la app dos veces (la versión vieja todavía usaba la caché primero).
+
+## Pestaña Activos (v9)
+- Nueva pestaña **🏦 Activos** para lo que tenés afuera:
+  - **Dinero prestado (me deben):** a quién, monto, interés acordado en $, fecha esperada de cobro y cobros parciales.
+  - **Pólizas / depósitos a plazo:** institución, capital, tasa anual, plazo en días y retención sobre el interés.
+    Interés simple base 360. Muestra la fecha de vencimiento y cuánto recibís. Botones Marcar cobrada y Renovar
+    (con o sin capitalizar el interés).
+  - **Inversiones:** monto inicial, aportes, retiros y actualización del valor actual; calcula ganancia o pérdida y %.
+  - **Otros activos:** valor estimado (moto, terreno, equipo…).
+- Los activos suman al **Patrimonio neto** del Inicio.
+- Las pólizas por vencer y los cobros esperados (30 días o atrasados) aparecen en **Próximos vencimientos**.
+- No mueven el saldo de las cuentas bancarias.
+- La base de datos pasa a versión 2 (solo agrega tablas nuevas; los datos existentes no se tocan).

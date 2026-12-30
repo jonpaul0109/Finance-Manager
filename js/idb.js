@@ -7,7 +7,7 @@
  */
 const FinDB = (() => {
   const DB_NAME = "financemanager";
-  const DB_VERSION = 1;
+  const DB_VERSION = 2; // v2: agrega "assets" y "asset_movements" (no toca los datos existentes)
   const STORES = [
     "users", "accounts", "credit_cards", "categories", "subcategories",
     "tags", "transaction_tags", "transactions", "transfers",
@@ -15,6 +15,7 @@ const FinDB = (() => {
     "debt_payments", "credit_card_payments", "savings_goals",
     "savings_contributions", "taxes", "food_expenses",
     "recurring_transactions", "app_settings", "vehicles",
+    "assets", "asset_movements",
   ];
   let dbPromise = null;
 

@@ -11,6 +11,7 @@ const TABS = {
   transactions: { label: "💸 Movimientos", render: renderTransactions },
   accounts: { label: "💳 Cuentas", render: renderAccounts },
   debts: { label: "📉 Deudas", render: renderDebts },
+  assets: { label: "🏦 Activos", render: renderAssets },
   goals: { label: "🎯 Metas", render: renderGoals },
 };
 
@@ -19,20 +20,21 @@ async function loadState() {
     accounts, transactions, transfers, categories, subcategories, tags, transactionTags,
     debts, debtInstallments, debtPayments, creditCardPayments,
     budgets, budgetCategories, savingsGoals, savingsContributions,
-    taxes, foodExpenses, vehicles,
+    taxes, foodExpenses, vehicles, assets, assetMovements,
   ] = await Promise.all([
     FinDB.getAll("accounts"), FinDB.getAll("transactions"), FinDB.getAll("transfers"),
     FinDB.getAll("categories"), FinDB.getAll("subcategories"), FinDB.getAll("tags"), FinDB.getAll("transaction_tags"),
     FinDB.getAll("debts"), FinDB.getAll("debt_installments"), FinDB.getAll("debt_payments"), FinDB.getAll("credit_card_payments"),
     FinDB.getAll("budgets"), FinDB.getAll("budget_categories"), FinDB.getAll("savings_goals"), FinDB.getAll("savings_contributions"),
     FinDB.getAll("taxes"), FinDB.getAll("food_expenses"), FinDB.getAll("vehicles"),
+    FinDB.getAll("assets"), FinDB.getAll("asset_movements"),
   ]);
   const balances = computeAllBalances(accounts, transactions, transfers);
   return {
     accounts, transactions, transfers, categories, subcategories, tags, transactionTags,
     debts, debtInstallments, debtPayments, creditCardPayments,
     budgets, budgetCategories, savingsGoals, savingsContributions,
-    taxes, foodExpenses, vehicles, balances,
+    taxes, foodExpenses, vehicles, assets, assetMovements, balances,
   };
 }
 
@@ -73,6 +75,9 @@ function renderActionBar(state) {
       onclick: () => openModal("Nueva Deuda", debtForm(state)) }));
     bar.appendChild(el("button", { type: "button", class: "btn btn-secondary", text: "+ Impuesto",
       onclick: () => openModal("Nuevo Impuesto", taxForm()) }));
+  } else if (currentTab === "assets") {
+    bar.appendChild(el("button", { type: "button", class: "btn btn-primary btn-lg", text: "+ Agregar activo",
+      onclick: () => openModal("Nuevo activo", assetForm(state)) }));
   } else if (currentTab === "goals") {
     bar.appendChild(el("button", { type: "button", class: "btn btn-primary", text: "+ Presupuesto",
       onclick: () => openModal("Nuevo Presupuesto", budgetForm(state)) }));

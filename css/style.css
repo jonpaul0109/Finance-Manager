@@ -192,3 +192,10 @@ input:focus, select:focus { outline: 2px solid var(--green); outline-offset: 1px
 .detail-row span { color: var(--ink-dim); }
 .detail-row strong { white-space: nowrap; }
 .app-version { margin-left: 8px; font-size: 0.72rem; color: var(--ink-dim); font-weight: 400; }
+
+/* -- pestaña Activos -- */
+.card-finished { opacity: 0.65; }
+.finished-group { margin-top: 8px; }
+.finished-group summary { cursor: pointer; padding: 6px 2px; }
+.small-note { font-size: 0.8rem; margin-top: 18px; }
+.sample-card .card-actions { flex-wrap: wrap; }

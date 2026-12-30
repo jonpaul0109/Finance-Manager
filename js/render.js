@@ -54,7 +54,8 @@ function renderDashboard(container, state) {
   const { accounts, transactions, transfers, categories, debts, debtInstallments, taxes, budgets, budgetCategories } = state;
   container.innerHTML = "";
 
-  const nw = computeNetWorth(accounts, state.balances, debts);
+  const assetsSummary = computeAssetsSummary(state.assets, state.assetMovements);
+  const nw = computeNetWorth(accounts, state.balances, debts, assetsSummary.total);
   const ym = todayStr().slice(0, 7);
   const monthSummary = computeMonthSummary(transactions, ym);
 
@@ -112,7 +113,9 @@ function renderDashboard(container, state) {
   }
 
   // -- proximos vencimientos --
-  const upcoming = computeUpcoming(accounts, transactions, transfers, debts, debtInstallments, taxes, now);
+  const upcoming = computeUpcoming(accounts, transactions, transfers, debts, debtInstallments, taxes, now)
+    .concat(computeAssetUpcoming(state.assets, state.assetMovements, now))
+    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   container.appendChild(el("h2", { text: "Próximos vencimientos" }));
   if (!upcoming.length) {
     container.appendChild(el("p", { class: "muted", text: "No hay vencimientos próximos." }));

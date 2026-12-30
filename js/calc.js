@@ -31,7 +31,7 @@ function computeAllBalances(accounts, transactions, transfers) {
   return out;
 }
 
-function computeNetWorth(accounts, balances, debts) {
+function computeNetWorth(accounts, balances, debts, extraAssets) {
   let assets = 0, liabilities = 0;
   accounts.forEach((a) => {
     const b = balances[a.id] || 0;
@@ -39,6 +39,7 @@ function computeNetWorth(accounts, balances, debts) {
     else assets += b;
   });
   (debts || []).filter((d) => d.is_active).forEach((d) => { liabilities += d.current_balance || 0; });
+  assets += extraAssets || 0; // prestamos que me deben, polizas, inversiones (pestaña Activos)
   return { assets: round2(assets), liabilities: round2(liabilities), net: round2(assets - liabilities) };
 }
 
