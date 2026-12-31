@@ -275,3 +275,9 @@ antes de reinstalar y armamos algo para exportarlos primero.
 - Las pólizas por vencer y los cobros esperados (30 días o atrasados) aparecen en **Próximos vencimientos**.
 - No mueven el saldo de las cuentas bancarias.
 - La base de datos pasa a versión 2 (solo agrega tablas nuevas; los datos existentes no se tocan).
+
+## Aumentar deuda (v10)
+- En cada préstamo de la pestaña Activos hay un botón **+ Aumentar deuda** para sumar lo que te deben
+  (otro préstamo a la misma persona, intereses, mora). Tiene fecha y nota, y queda en el Historial.
+- La tarjeta muestra prestado + interés + aumentos = total, lo cobrado y lo que falta.
+- Si un préstamo ya estaba cobrado completo, al aumentarlo vuelve a la lista de pendientes.

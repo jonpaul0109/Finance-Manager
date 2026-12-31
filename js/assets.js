@@ -22,7 +22,7 @@ const INVESTMENT_KIND_LABELS = {
   FONDO: "Fondo de inversión", ACCIONES: "Acciones / bolsa", CRIPTO: "Criptomonedas",
   NEGOCIO: "Negocio / emprendimiento", INMUEBLE: "Bien inmueble / terreno", OTRO: "Otro",
 };
-const MOVEMENT_TYPE_LABELS = { COBRO: "Cobro", APORTE: "Aporte", RETIRO: "Retiro", VALOR: "Actualización de valor" };
+const MOVEMENT_TYPE_LABELS = { COBRO: "Cobro", AUMENTO: "Aumento de la deuda", APORTE: "Aporte", RETIRO: "Retiro", VALOR: "Actualización de valor" };
 
 // ---------------------------------------------------------------------
 // Cálculos
@@ -40,10 +40,12 @@ function addDays(dateStr, n) {
 
 // Préstamo que hice: total a cobrar (capital + interés acordado), cobrado y pendiente.
 function lentStatus(asset, movements) {
-  const total = round2((asset.amount || 0) + (asset.interest_amount || 0));
-  const collected = round2(movementsOf(asset, movements).filter((m) => m.movement_type === "COBRO").reduce((s, m) => s + m.amount, 0));
+  const mv = movementsOf(asset, movements);
+  const increases = round2(mv.filter((m) => m.movement_type === "AUMENTO").reduce((s, m) => s + m.amount, 0));
+  const total = round2((asset.amount || 0) + (asset.interest_amount || 0) + increases);
+  const collected = round2(mv.filter((m) => m.movement_type === "COBRO").reduce((s, m) => s + m.amount, 0));
   const pending = round2(Math.max(0, total - collected));
-  return { total, collected, pending, done: pending <= 0.01 };
+  return { total, increases, collected, pending, done: pending <= 0.01 };
 }
 
 // Póliza: interés simple con base 360 días (la usual en bancos de Ecuador).
@@ -209,6 +211,7 @@ function assetMovementForm(state, asset, movementType) {
   const form = el("form", { class: "modal-form" });
   let hint = "";
   if (movementType === "COBRO") hint = `Pendiente por cobrar: ${money(lentStatus(asset, state.assetMovements).pending)}`;
+  if (movementType === "AUMENTO") hint = `Hoy te debe ${money(lentStatus(asset, state.assetMovements).pending)}. Escribí cuánto sube la deuda (otro préstamo, intereses, mora, etc.); en la nota podés poner el motivo.`;
   if (movementType === "VALOR") hint = `Valor registrado hoy: ${money(investmentStatus(asset, state.assetMovements).value)}. Escribí cuánto vale ahora la inversión.`;
   if (hint) form.appendChild(el("p", { class: "muted", text: hint }));
   form.appendChild(field(movementType === "VALOR" ? "Valor actual" : "Monto", numberInput("am-amount", "", 0)));
@@ -298,12 +301,14 @@ function assetCard(asset, state) {
     const s = lentStatus(asset, state.assetMovements);
     finished = s.done;
     info.push(el("span", { class: s.done ? "amount-positive" : "amount-neutral", text: s.done ? "Cobrado completo" : `Te deben: ${money(s.pending)}` }));
-    info.push(el("span", { class: "muted", text: `Prestado ${money(asset.amount)} el ${asset.start_date}` + (asset.interest_amount ? ` + interés ${money(asset.interest_amount)}` : "") + ` · cobrado ${money(s.collected)}` }));
+    info.push(el("span", { class: "muted", text: `Prestado ${money(asset.amount)} el ${asset.start_date}` + (asset.interest_amount ? ` + interés ${money(asset.interest_amount)}` : "") +
+      (s.increases ? ` + aumentos ${money(s.increases)}` : "") + ` · total ${money(s.total)} · cobrado ${money(s.collected)}` }));
     if (asset.due_date && !s.done) {
       const d = daysUntil(asset.due_date);
       info.push(el("span", { class: d < 0 ? "amount-negative" : "muted", text: `Cobro esperado: ${asset.due_date} · ${d < 0 ? `atrasado ${Math.abs(d)} día(s)` : daysLabel(d)}` }));
     }
     if (!s.done) actions.push(btn("Registrar cobro", () => openModal(`Cobro de ${asset.asset_name}`, assetMovementForm(state, asset, "COBRO"))));
+    actions.push(btn("+ Aumentar deuda", () => openModal(`Aumentar deuda de ${asset.asset_name}`, assetMovementForm(state, asset, "AUMENTO"))));
   } else if (asset.asset_type === "POLICY") {
     const p = policyStatus(asset);
     finished = !p.active;
